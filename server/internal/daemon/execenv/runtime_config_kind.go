@@ -89,10 +89,15 @@ func classifyTask(ctx TaskContextForEnv) taskKind {
 //   - Issue Metadata
 //   - Sub-issue Creation
 //
-// All three are meaningless without an issue id and would either render an
-// empty body or steer the agent into a guaranteed-failed CLI call. Mentions
-// / Comment Formatting / Attachments are NOT gated by this predicate even
-// though they look similar — those have their own dispatch rule because
+// All three are meaningless on the issue-less kinds (chat / quick-create /
+// autopilot run-only) and would either render an empty body or steer the
+// agent into a guaranteed-failed CLI call. Note this is a *kind-based*
+// predicate, not a check on `ctx.IssueID` itself — the kind is the right
+// axis because comment- and assignment-triggered kinds always carry an
+// issue id by construction (the daemon refuses to dispatch them otherwise),
+// and the other three kinds never do. Mentions / Comment Formatting /
+// Attachments are NOT gated by this predicate even though they look
+// similar — those have their own dispatch rule because
 // they care about whether the kind posts a comment, not whether it has an
 // issue id (see runtime_config.go).
 //

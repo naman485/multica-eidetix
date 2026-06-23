@@ -11,22 +11,26 @@ import (
 // dispatcher in `buildMetaSkillContent` calls them in the order each task
 // kind requires.
 //
-// The byte sequences emitted here are intentionally identical to the
-// pre-refactor builder. Refactor risk and content-gating risk are split into
-// two PRs:
+// MUL-3560 lands four commits inside one PR:
 //
-//   - this PR (MUL-3560 PR 0.5): mechanical extraction + kind-driven
-//     dispatch. Brief output for every existing test fixture is byte-for-byte
-//     unchanged. Tests pass without modification.
-//   - the follow-up (PR 0.6): apply the per-kind section matrix from Eve's
-//     design comment — start skipping sections a kind does not need
-//     (Mentions / Comment Formatting / Issue Metadata / Sub-issue out of
-//     quick-create, etc.). Negative assertions land alongside each removal.
+//   - Refactor: extract every section into a `writeXxx` helper, name the
+//     `taskKind` enum + classifier, and turn `buildMetaSkillContent` into
+//     a kind-driven dispatcher. Brief output is byte-for-byte unchanged
+//     at this stage.
+//   - Matrix gating: the dispatcher now elides sections each kind has no
+//     use for, per the Section × Kind matrix on `buildMetaSkillContent`.
+//     Quick-create gets a minimal Available Commands variant
+//     (`writeAvailableCommandsQuickCreate`) since its hard guardrails
+//     forbid every CLI other than `issue create`.
+//   - Per-section prose compression: Available Commands, Issue Metadata,
+//     Mentions, Sub-issue Creation, Comment Formatting, Always Use CLI,
+//     and Background Task Safety are all tightened. Every test-asserted
+//     phrase / safety word stays — only the surrounding prose shrinks.
 //
-// Helpers that previously had inline `if` guards keep those guards inside
-// the helper itself so call sites stay declarative ("emit Requesting User
-// here") instead of repeating the condition. Helpers that the kind switch
-// always wants to emit (e.g. Header) are unconditional.
+// Helpers that have inline `if` guards keep those guards inside the helper
+// itself so call sites stay declarative ("emit Requesting User here")
+// instead of repeating the condition. Helpers that the dispatcher always
+// wants to call (e.g. Header) are unconditional.
 
 // writeHeader emits the brief's leading title and one-line elevator pitch.
 // Always written.
