@@ -161,40 +161,31 @@ func BuildCommentReplyInstructions(provider, issueID, triggerCommentID string) s
 		return fmt.Sprintf(
 			"If you decide to reply, post it as a comment — always use the trigger comment ID below, "+
 				"do NOT reuse --parent values from previous turns in this session.\n\n"+
-				"On Windows, write the reply body to a UTF-8 file with your file-write tool, then post it with `--content-file`. "+
-				"Do NOT pipe via `--content-stdin` — Windows PowerShell 5.1's `$OutputEncoding` defaults to ASCIIEncoding when piping to native commands and silently drops non-ASCII (Chinese, Japanese, Cyrillic, accents, emoji) as `?` before the bytes reach `multica.exe`. "+
-				"Do NOT use inline `--content`; it is easy to lose formatting or accidentally compress a structured reply into one line.\n\n"+
-				"Use this form, preserving the same issue ID and --parent value:\n\n"+
-				"    # 1. Write the reply body to a UTF-8 file (e.g. reply.md) with your file-write tool.\n"+
-				"    # 2. Post the comment:\n"+
+				"On Windows, write the reply body to a UTF-8 file with your file-write tool first, then post with `--content-file`. "+
+				"Do NOT pipe via `--content-stdin` — PowerShell 5.1's `$OutputEncoding` defaults to ASCIIEncoding when piping to native commands and silently drops non-ASCII (Chinese, Japanese, Cyrillic, accents, emoji) as `?` before bytes reach `multica.exe`. "+
+				"See ## Comment Formatting above for the full rule:\n\n"+
 				"    multica issue comment add %s --parent %s --content-file ./reply.md\n"+
-				"    # 3. Remove the temp file so a later run does not pick up stale content:\n"+
 				"    Remove-Item ./reply.md\n\n"+
 				"Do NOT write literal `\\n` escapes to simulate line breaks; the file preserves real newlines.\n",
 			issueID, triggerCommentID,
 		)
 	}
-	// Linux/macOS, any provider: `--content-file`. Switched from `--content-stdin` +
-	// HEREDOC to converge with the Windows path and close GitHub #4182. The
-	// HEREDOC pattern was safe for the trivial single-flag case, but as soon as
-	// the model wrapped extra flags around the heredoc (assignee, project on
-	// `issue create` / `issue update`) it became fragile to flag/heredoc
-	// boundary mistakes — flags either got swallowed into the body or executed
-	// as separate failing shell statements while the create succeeded with
-	// nulls. The file path eliminates that class of error: all flags live on
-	// one command line, the body never reaches the shell.
+	// Linux/macOS, any provider: file-first per ## Comment Formatting. The
+	// detailed shell-hazard rationale (MUL-2904 backtick / `$()` substitution
+	// on inline `--content`; #4182 OXY-78 / OXY-76 heredoc/flag-boundary
+	// swallowing on `--content-stdin`) lives in the canonical
+	// `## Comment Formatting` section the same brief carries; repeating it
+	// inline at every comment-triggered step 7 is duplication, not signal.
+	// This helper now only renders the trigger-specific cookbook (the exact
+	// `--parent` UUID, the file path, the cleanup line) plus the two
+	// behavioural rules tests pin: "do NOT reuse --parent" and "do not rely
+	// on `\n` escapes".
 	return fmt.Sprintf(
 		"If you decide to reply, post it as a comment — always use the trigger comment ID below, "+
 			"do NOT reuse --parent values from previous turns in this session.\n\n"+
-			"Write the reply body to a UTF-8 file with your file-write tool first, then post it with `--content-file`. "+
-			"Do NOT use inline `--content`; the shell rewrites unescaped backticks, `$()`, `$VAR`, or quotes in the body before the CLI receives them. "+
-			"Do NOT use `--content-stdin` with a HEREDOC either — when extra flags (e.g. `--assignee`, `--project` on `multica issue create`) accompany the command, the bash heredoc/flag boundary is fragile and flags can be silently swallowed into the stdin stream while the command still exits 0 (see GitHub #4182, OXY-78 / OXY-76). "+
-			"It is also easy to lose formatting or compress a structured reply into one line with inline forms.\n\n"+
-			"Use this form, preserving the same issue ID and --parent value:\n\n"+
-			"    # 1. Write the reply body to a UTF-8 file (e.g. reply.md) with your file-write tool.\n"+
-			"    # 2. Post the comment:\n"+
+			"Write the reply body to a UTF-8 file with your file-write tool first, then post it with `--content-file` "+
+			"(see ## Comment Formatting above for why inline `--content` and `--content-stdin` HEREDOCs are unsafe — MUL-2904 / #4182):\n\n"+
 			"    multica issue comment add %s --parent %s --content-file ./reply.md\n"+
-			"    # 3. Remove the temp file so a later run does not pick up stale content:\n"+
 			"    rm ./reply.md\n\n"+
 			"Do NOT write literal `\\n` escapes to simulate line breaks; the file preserves real newlines.\n",
 		issueID, triggerCommentID,
